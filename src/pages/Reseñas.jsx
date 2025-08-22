@@ -20,7 +20,7 @@ const Reseñas = () => {
     {
       id: 1,
       cliente: 'María González',
-      avatar: 'https://via.placeholder.com/40x40/3b82f6/ffffff?text=M',
+      avatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?w=40&h=40&fit=crop&crop=face',
       rating: 5,
       fecha: '2024-01-15',
       titulo: 'Excelente servicio y cobertura',
@@ -42,7 +42,7 @@ const Reseñas = () => {
     {
       id: 2,
       cliente: 'Carlos Rodríguez',
-      avatar: 'https://via.placeholder.com/40x40/059669/ffffff?text=C',
+      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=40&h=40&fit=crop&crop=face',
       rating: 4,
       fecha: '2024-01-14',
       titulo: 'Buen precio, buen servicio',
@@ -57,7 +57,7 @@ const Reseñas = () => {
     {
       id: 3,
       cliente: 'Ana Martínez',
-      avatar: 'https://via.placeholder.com/40x40/dc2626/ffffff?text=A',
+      avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=40&h=40&fit=crop&crop=face',
       rating: 3,
       fecha: '2024-01-13',
       titulo: 'Servicio regular',
@@ -72,7 +72,7 @@ const Reseñas = () => {
     {
       id: 4,
       cliente: 'Luis Pérez',
-      avatar: 'https://via.placeholder.com/40x40/7c3aed/ffffff?text=L',
+      avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=40&h=40&fit=crop&crop=face',
       rating: 5,
       fecha: '2024-01-12',
       titulo: 'La mejor experiencia',
@@ -87,7 +87,7 @@ const Reseñas = () => {
     {
       id: 5,
       cliente: 'Patricia López',
-      avatar: 'https://via.placeholder.com/40x40/ea580c/ffffff?text=P',
+      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=40&h=40&fit=crop&crop=face',
       rating: 2,
       fecha: '2024-01-11',
       titulo: 'No cumplieron lo prometido',

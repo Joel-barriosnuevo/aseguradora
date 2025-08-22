@@ -1,7 +1,4 @@
-import React, { useState } from "react";
-import { useForm } from "react-hook-form";
-import { yupResolver } from "@hookform/resolvers/yup";
-import * as yup from "yup";
+import React, { useState, useEffect } from "react";
 import {
   Calculator,
   Car,
@@ -11,153 +8,75 @@ import {
   CheckCircle,
   AlertCircle,
   Info,
+  Loader2,
+  Star,
+  Clock,
+  MapPin,
 } from "lucide-react";
 import { motion } from "framer-motion";
-
-const schema = yup.object({
-  añoVehiculo: yup
-    .number()
-    .required("El año del vehículo es requerido")
-    .min(1990, "Año mínimo 1990")
-    .max(2025, "Año máximo 2025"),
-  valorAsegurado: yup
-    .number()
-    .required("El valor asegurado es requerido")
-    .min(100000, "Valor mínimo RD$ 100,000")
-    .max(10000000, "Valor máximo RD$ 10,000,000"),
-  tipoVehiculo: yup.string().required("El tipo de vehículo es requerido"),
-  marcaModelo: yup.string().required("La marca y modelo es requerida"),
-  usoVehiculo: yup.string().required("El uso del vehículo es requerido"),
-  antiguedadLicencia: yup
-    .number()
-    .required("La antigüedad de la licencia es requerida")
-    .min(0, "Mínimo 0 años")
-    .max(50, "Máximo 50 años"),
-  historialSiniestros: yup
-    .string()
-    .required("El historial de siniestros es requerido"),
-  coberturaAdicional: yup.array().of(yup.string()),
-});
+import { calculadoraService } from "../services/api";
 
 const Calculadora = () => {
-  const [resultado, setResultado] = useState(null);
-  const [isCalculating, setIsCalculating] = useState(false);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-    watch,
-  } = useForm({
-    resolver: yupResolver(schema),
-    defaultValues: {
-      añoVehiculo: 2025,
-      valorAsegurado: 1500000,
-      tipoVehiculo: "",
-      marcaModelo: "",
-      usoVehiculo: "",
-      antiguedadLicencia: 5,
-      historialSiniestros: "sin_siniestros",
-      coberturaAdicional: [],
-    },
+  const [formData, setFormData] = useState({
+    tipoVehiculo: "",
+    marca: "",
+    modelo: "",
+    año: new Date().getFullYear(),
+    valorAsegurado: 1500000,
+    tipoCobertura: "Estándar",
+    edadConductor: "26-35",
+    historialConductor: "Bueno",
+    usoVehiculo: "Personal",
   });
 
-  const watchedValues = watch();
+  const [resultado, setResultado] = useState(null);
+  const [isCalculating, setIsCalculating] = useState(false);
+  const [tiposVehiculo, setTiposVehiculo] = useState([]);
+  const [marcas, setMarcas] = useState([]);
+  const [error, setError] = useState(null);
 
-  const tiposVehiculo = [
-    { value: "sedan", label: "Sedán", factor: 1.0 },
-    { value: "suv", label: "SUV", factor: 1.2 },
-    { value: "pickup", label: "Pickup", factor: 1.1 },
-    { value: "hatchback", label: "Hatchback", factor: 0.9 },
-    { value: "camioneta", label: "Camioneta", factor: 1.3 },
-    { value: "deportivo", label: "Deportivo", factor: 1.5 },
-  ];
+  useEffect(() => {
+    loadData();
+  }, []);
 
-  const usosVehiculo = [
-    { value: "personal", label: "Uso Personal", factor: 1.0 },
-    { value: "comercial", label: "Uso Comercial", factor: 1.4 },
-    { value: "transporte", label: "Transporte", factor: 1.6 },
-    { value: "turismo", label: "Turismo", factor: 1.2 },
-  ];
+  const loadData = async () => {
+    try {
+      const [tiposResponse, marcasResponse] = await Promise.all([
+        calculadoraService.getTiposVehiculo(),
+        calculadoraService.getMarcas(),
+      ]);
 
-  const coberturasAdicionales = [
-    { value: "asistencia_vial", label: "Asistencia Vial 24/7", costo: 0.05 },
-    { value: "valet_parking", label: "Valet Parking", costo: 0.03 },
-    { value: "cristales", label: "Cobertura de Cristales", costo: 0.02 },
-    { value: "equipaje", label: "Cobertura de Equipaje", costo: 0.01 },
-    { value: "mecanico", label: "Asistencia Mecánica", costo: 0.04 },
-  ];
+      setTiposVehiculo(tiposResponse);
+      setMarcas(marcasResponse);
+    } catch (error) {
+      console.error("Error cargando datos:", error);
+      setError("Error al cargar los datos de la calculadora");
+    }
+  };
 
-  const calcularPrima = (data) => {
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const calcularPrima = async (e) => {
+    e.preventDefault();
     setIsCalculating(true);
+    setError(null);
+    setResultado(null);
 
-    // Simular cálculo
-    setTimeout(() => {
-      const tipoVehiculo = tiposVehiculo.find(
-        (t) => t.value === data.tipoVehiculo
-      );
-      const usoVehiculo = usosVehiculo.find(
-        (u) => u.value === data.usoVehiculo
-      );
-
-      // Factor base por valor asegurado (0.8% - 1.2%)
-      const factorBase = 0.01;
-
-      // Factor por antigüedad del vehículo
-      const antiguedadVehiculo = 2025 - data.añoVehiculo;
-      const factorAntiguedad = Math.max(0.7, 1 - antiguedadVehiculo * 0.02);
-
-      // Factor por antigüedad de licencia
-      const factorLicencia = Math.min(1.2, 1 + data.antiguedadLicencia * 0.02);
-
-      // Factor por historial de siniestros
-      const factorSiniestros = {
-        sin_siniestros: 0.8,
-        "1_siniestro": 1.0,
-        "2_siniestros": 1.3,
-        "3_o_mas": 1.6,
-      }[data.historialSiniestros];
-
-      // Cálculo de prima base
-      let primaBase =
-        data.valorAsegurado *
-        factorBase *
-        tipoVehiculo.factor *
-        usoVehiculo.factor *
-        factorAntiguedad *
-        factorLicencia *
-        factorSiniestros;
-
-      // Coberturas adicionales
-      let costoAdicional = 0;
-      data.coberturaAdicional.forEach((cobertura) => {
-        const coberturaInfo = coberturasAdicionales.find(
-          (c) => c.value === cobertura
-        );
-        if (coberturaInfo) {
-          costoAdicional += primaBase * coberturaInfo.costo;
-        }
-      });
-
-      const primaTotal = primaBase + costoAdicional;
-
-      setResultado({
-        primaBase: primaBase,
-        costoAdicional: costoAdicional,
-        primaTotal: primaTotal,
-        desglose: {
-          valorAsegurado: data.valorAsegurado,
-          factorBase: factorBase,
-          factorTipoVehiculo: tipoVehiculo.factor,
-          factorUso: usoVehiculo.factor,
-          factorAntiguedad: factorAntiguedad,
-          factorLicencia: factorLicencia,
-          factorSiniestros: factorSiniestros,
-        },
-      });
-
+    try {
+      const response = await calculadoraService.calcularPrima(formData);
+      setResultado(response);
+    } catch (error) {
+      console.error("Error calculando prima:", error);
+      setError(error.message || "Error al calcular la prima");
+    } finally {
       setIsCalculating(false);
-    }, 2000);
+    }
   };
 
   const formatCurrency = (amount) => {
@@ -167,6 +86,34 @@ const Calculadora = () => {
       minimumFractionDigits: 0,
     }).format(amount);
   };
+
+  const tiposCobertura = [
+    { value: "Básica", label: "Básica", desc: "Cobertura esencial" },
+    { value: "Estándar", label: "Estándar", desc: "Cobertura balanceada" },
+    { value: "Completa", label: "Completa", desc: "Cobertura amplia" },
+    { value: "Premium", label: "Premium", desc: "Cobertura total" },
+  ];
+
+  const rangosEdad = [
+    { value: "18-25", label: "18-25 años" },
+    { value: "26-35", label: "26-35 años" },
+    { value: "36-50", label: "36-50 años" },
+    { value: "51-65", label: "51-65 años" },
+    { value: "65+", label: "65+ años" },
+  ];
+
+  const historiales = [
+    { value: "Excelente", label: "Excelente", desc: "Sin siniestros" },
+    { value: "Bueno", label: "Bueno", desc: "1-2 siniestros menores" },
+    { value: "Regular", label: "Regular", desc: "3-5 siniestros" },
+    { value: "Malo", label: "Malo", desc: "Múltiples siniestros" },
+  ];
+
+  const usos = [
+    { value: "Personal", label: "Personal" },
+    { value: "Comercial", label: "Comercial" },
+    { value: "Transporte", label: "Transporte" },
+  ];
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -201,336 +148,350 @@ const Calculadora = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Formulario */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-800 mb-6">
-            Información del Vehículo
+        <motion.div
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="bg-white rounded-xl shadow-sm border border-gray-200 p-6"
+        >
+          <h2 className="text-xl font-semibold text-gray-800 mb-6 flex items-center space-x-2">
+            <Car className="w-5 h-5 text-orange-600" />
+            <span>Datos del Vehículo</span>
           </h2>
 
-          <form onSubmit={handleSubmit(calcularPrima)} className="space-y-6">
-            {/* Año del Vehículo */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Año del Vehículo *
-              </label>
-              <input
-                type="number"
-                {...register("añoVehiculo")}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.añoVehiculo ? "border-red-500" : "border-gray-300"
-                }`}
-                placeholder="Ej: 2025"
-              />
-              {errors.añoVehiculo && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.añoVehiculo.message}
-                </p>
-              )}
-            </div>
-
-            {/* Valor Asegurado */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Valor Asegurado (RD$) *
-              </label>
-              <input
-                type="number"
-                {...register("valorAsegurado")}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.valorAsegurado ? "border-red-500" : "border-gray-300"
-                }`}
-                placeholder="Ej: 1500000"
-              />
-              {errors.valorAsegurado && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.valorAsegurado.message}
-                </p>
-              )}
-            </div>
-
+          <form onSubmit={calcularPrima} className="space-y-6">
             {/* Tipo de Vehículo */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Tipo de Vehículo *
               </label>
               <select
-                {...register("tipoVehiculo")}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.tipoVehiculo ? "border-red-500" : "border-gray-300"
-                }`}
+                name="tipoVehiculo"
+                value={formData.tipoVehiculo}
+                onChange={handleInputChange}
+                required
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               >
-                <option value="">Seleccionar...</option>
+                <option value="">Seleccionar tipo</option>
                 {tiposVehiculo.map((tipo) => (
-                  <option key={tipo.value} value={tipo.value}>
-                    {tipo.label}
+                  <option key={tipo.id} value={tipo.nombre}>
+                    {tipo.nombre} - {tipo.descripcion}
                   </option>
                 ))}
               </select>
-              {errors.tipoVehiculo && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.tipoVehiculo.message}
-                </p>
-              )}
             </div>
 
             {/* Marca y Modelo */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Marca y Modelo *
-              </label>
-              <input
-                type="text"
-                {...register("marcaModelo")}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.marcaModelo ? "border-red-500" : "border-gray-300"
-                }`}
-                placeholder="Ej: Toyota Corolla"
-              />
-              {errors.marcaModelo && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.marcaModelo.message}
-                </p>
-              )}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Marca *
+                </label>
+                <select
+                  name="marca"
+                  value={formData.marca}
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                >
+                  <option value="">Seleccionar marca</option>
+                  {marcas.map((marca) => (
+                    <option key={marca} value={marca}>
+                      {marca}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Modelo *
+                </label>
+                <input
+                  type="text"
+                  name="modelo"
+                  value={formData.modelo}
+                  onChange={handleInputChange}
+                  required
+                  placeholder="Ej: Corolla"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                />
+              </div>
             </div>
 
-            {/* Uso del Vehículo */}
+            {/* Año y Valor */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Año del Vehículo *
+                </label>
+                <input
+                  type="number"
+                  name="año"
+                  value={formData.año}
+                  onChange={handleInputChange}
+                  required
+                  min="1990"
+                  max={new Date().getFullYear() + 1}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Valor Asegurado (RD$) *
+                </label>
+                <input
+                  type="number"
+                  name="valorAsegurado"
+                  value={formData.valorAsegurado}
+                  onChange={handleInputChange}
+                  required
+                  min="100000"
+                  max="100000000"
+                  step="10000"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                />
+              </div>
+            </div>
+
+            {/* Cobertura */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Uso del Vehículo *
+                Tipo de Cobertura *
               </label>
               <select
-                {...register("usoVehiculo")}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.usoVehiculo ? "border-red-500" : "border-gray-300"
-                }`}
+                name="tipoCobertura"
+                value={formData.tipoCobertura}
+                onChange={handleInputChange}
+                required
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               >
-                <option value="">Seleccionar...</option>
-                {usosVehiculo.map((uso) => (
-                  <option key={uso.value} value={uso.value}>
-                    {uso.label}
+                {tiposCobertura.map((tipo) => (
+                  <option key={tipo.value} value={tipo.value}>
+                    {tipo.label} - {tipo.desc}
                   </option>
                 ))}
               </select>
-              {errors.usoVehiculo && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.usoVehiculo.message}
-                </p>
-              )}
             </div>
 
-            {/* Antigüedad de Licencia */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Antigüedad de Licencia (años) *
-              </label>
-              <input
-                type="number"
-                {...register("antiguedadLicencia")}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.antiguedadLicencia
-                    ? "border-red-500"
-                    : "border-gray-300"
-                }`}
-                placeholder="Ej: 5"
-              />
-              {errors.antiguedadLicencia && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.antiguedadLicencia.message}
-                </p>
-              )}
-            </div>
+            {/* Datos del Conductor */}
+            <div className="border-t pt-6">
+              <h3 className="text-lg font-medium text-gray-800 mb-4 flex items-center space-x-2">
+                <Shield className="w-5 h-5 text-blue-600" />
+                <span>Datos del Conductor</span>
+              </h3>
 
-            {/* Historial de Siniestros */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Historial de Siniestros *
-              </label>
-              <select
-                {...register("historialSiniestros")}
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent ${
-                  errors.historialSiniestros
-                    ? "border-red-500"
-                    : "border-gray-300"
-                }`}
-              >
-                <option value="sin_siniestros">Sin siniestros</option>
-                <option value="1_siniestro">1 siniestro</option>
-                <option value="2_siniestros">2 siniestros</option>
-                <option value="3_o_mas">3 o más siniestros</option>
-              </select>
-              {errors.historialSiniestros && (
-                <p className="text-red-500 text-sm mt-1">
-                  {errors.historialSiniestros.message}
-                </p>
-              )}
-            </div>
-
-            {/* Coberturas Adicionales */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Coberturas Adicionales
-              </label>
-              <div className="space-y-2">
-                {coberturasAdicionales.map((cobertura) => (
-                  <label
-                    key={cobertura.value}
-                    className="flex items-center space-x-3"
-                  >
-                    <input
-                      type="checkbox"
-                      value={cobertura.value}
-                      {...register("coberturaAdicional")}
-                      className="w-4 h-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500"
-                    />
-                    <span className="text-sm text-gray-700">
-                      {cobertura.label}
-                    </span>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Rango de Edad *
                   </label>
-                ))}
+                  <select
+                    name="edadConductor"
+                    value={formData.edadConductor}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  >
+                    {rangosEdad.map((rango) => (
+                      <option key={rango.value} value={rango.value}>
+                        {rango.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Historial *
+                  </label>
+                  <select
+                    name="historialConductor"
+                    value={formData.historialConductor}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  >
+                    {historiales.map((historial) => (
+                      <option key={historial.value} value={historial.value}>
+                        {historial.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Uso del Vehículo *
+                  </label>
+                  <select
+                    name="usoVehiculo"
+                    value={formData.usoVehiculo}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  >
+                    {usos.map((uso) => (
+                      <option key={uso.value} value={uso.value}>
+                        {uso.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
-            {/* Botón Calcular */}
+            {/* Botón de cálculo */}
             <button
               type="submit"
               disabled={isCalculating}
-              className="w-full bg-gradient-to-r from-orange-600 to-red-600 text-white py-4 px-6 rounded-lg font-semibold hover:from-orange-700 hover:to-red-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-gradient-to-r from-orange-600 to-red-600 text-white py-4 rounded-lg font-semibold hover:from-orange-700 hover:to-red-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
             >
               {isCalculating ? (
-                <div className="flex items-center justify-center space-x-2">
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
                   <span>Calculando...</span>
-                </div>
+                </>
               ) : (
-                <div className="flex items-center justify-center space-x-2">
+                <>
                   <Calculator className="w-5 h-5" />
                   <span>Calcular Prima</span>
-                </div>
+                </>
               )}
             </button>
           </form>
-        </div>
+        </motion.div>
 
         {/* Resultados */}
-        <div className="space-y-6">
-          {resultado ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-white rounded-xl p-6 shadow-sm border border-gray-200"
-            >
-              <h2 className="text-xl font-semibold text-gray-800 mb-6">
-                Resultado del Cálculo
-              </h2>
-
-              <div className="space-y-4">
-                <div className="bg-gradient-to-r from-green-50 to-blue-50 p-4 rounded-lg">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-600">
-                      Prima Total Anual
-                    </span>
-                    <span className="text-2xl font-bold text-green-600">
-                      {formatCurrency(resultado.primaTotal)}
-                    </span>
-                  </div>
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="space-y-6"
+        >
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-6">
+              <div className="flex items-center space-x-3">
+                <AlertCircle className="w-6 h-6 text-red-600" />
+                <div>
+                  <h3 className="font-medium text-red-800">
+                    Error en el cálculo
+                  </h3>
+                  <p className="text-red-600">{error}</p>
                 </div>
-
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Prima Base:</span>
-                    <span className="font-medium">
-                      {formatCurrency(resultado.primaBase)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">
-                      Coberturas Adicionales:
-                    </span>
-                    <span className="font-medium">
-                      {formatCurrency(resultado.costoAdicional)}
-                    </span>
-                  </div>
-                  <hr />
-                  <div className="flex justify-between text-sm font-semibold">
-                    <span>Total:</span>
-                    <span className="text-green-600">
-                      {formatCurrency(resultado.primaTotal)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="bg-blue-50 p-4 rounded-lg">
-                  <div className="flex items-start space-x-3">
-                    <Info className="w-5 h-5 text-blue-600 mt-0.5" />
-                    <div>
-                      <h4 className="font-medium text-blue-800 mb-2">
-                        Información Importante
-                      </h4>
-                      <ul className="text-sm text-blue-700 space-y-1">
-                        <li>• La prima se calcula anualmente</li>
-                        <li>• Incluye cobertura de responsabilidad civil</li>
-                        <li>• Deducible aplicable según el plan</li>
-                        <li>• Válido por 30 días</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex space-x-3">
-                  <button className="flex-1 bg-blue-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors">
-                    Generar Cotización
-                  </button>
-                  <button className="flex-1 bg-gray-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-gray-700 transition-colors">
-                    Descargar PDF
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          ) : (
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
-              <div className="text-center py-12">
-                <Calculator className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-600 mb-2">
-                  Calculadora de Primas
-                </h3>
-                <p className="text-sm text-gray-500">
-                  Completa el formulario para calcular la prima de tu seguro
-                  vehicular
-                </p>
               </div>
             </div>
           )}
 
-          {/* Información Adicional */}
-          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">
-              Factores que Afectan tu Prima
+          {resultado && (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+              <h2 className="text-xl font-semibold text-gray-800 mb-6 flex items-center space-x-2">
+                <DollarSign className="w-5 h-5 text-green-600" />
+                <span>Resultado del Cálculo</span>
+              </h2>
+
+              {/* Prima Total */}
+              <div className="bg-gradient-to-r from-green-600 to-emerald-600 rounded-xl p-6 text-white mb-6">
+                <div className="text-center">
+                  <p className="text-green-100 mb-2">Prima Anual</p>
+                  <p className="text-4xl font-bold">
+                    {formatCurrency(resultado.calculo.primaFinal)}
+                  </p>
+                  <p className="text-green-100 mt-2">
+                    {formatCurrency(
+                      Math.round(resultado.calculo.primaFinal / 12)
+                    )}{" "}
+                    / mes
+                  </p>
+                </div>
+              </div>
+
+              {/* Detalles */}
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-600">Prima Base</p>
+                    <p className="text-lg font-semibold text-gray-800">
+                      {formatCurrency(resultado.calculo.primaBase)}
+                    </p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-600">Deducible</p>
+                    <p className="text-lg font-semibold text-gray-800">
+                      {formatCurrency(resultado.calculo.deducible)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Coberturas */}
+                <div className="bg-blue-50 rounded-lg p-4">
+                  <h4 className="font-medium text-blue-800 mb-3 flex items-center space-x-2">
+                    <Shield className="w-4 h-4" />
+                    <span>Coberturas Incluidas</span>
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2">
+                    {resultado.coberturas.map((cobertura, index) => (
+                      <div key={index} className="flex items-center space-x-2">
+                        <CheckCircle className="w-4 h-4 text-blue-600" />
+                        <span className="text-sm text-blue-700">
+                          {cobertura}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Recomendaciones */}
+                {resultado.recomendaciones.length > 0 && (
+                  <div className="bg-yellow-50 rounded-lg p-4">
+                    <h4 className="font-medium text-yellow-800 mb-3 flex items-center space-x-2">
+                      <Info className="w-4 h-4" />
+                      <span>Recomendaciones</span>
+                    </h4>
+                    <div className="space-y-2">
+                      {resultado.recomendaciones.map((recomendacion, index) => (
+                        <div key={index} className="flex items-start space-x-2">
+                          <Star className="w-4 h-4 text-yellow-600 mt-0.5" />
+                          <span className="text-sm text-yellow-700">
+                            {recomendacion}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Botón de contacto */}
+                <button className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center space-x-2">
+                  <MapPin className="w-4 h-4" />
+                  <span>Contactar Agente</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Información adicional */}
+          <div className="bg-gray-50 rounded-xl p-6">
+            <h3 className="font-medium text-gray-800 mb-4 flex items-center space-x-2">
+              <Info className="w-5 h-5 text-gray-600" />
+              <span>Información Importante</span>
             </h3>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600">Año del vehículo:</span>
-                <span className="font-medium">
-                  {watchedValues.añoVehiculo || "No especificado"}
+            <div className="space-y-3 text-sm text-gray-600">
+              <div className="flex items-start space-x-2">
+                <Clock className="w-4 h-4 mt-0.5" />
+                <span>
+                  Los cálculos son estimados y pueden variar según la evaluación
+                  final
                 </span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600">Tipo de vehículo:</span>
-                <span className="font-medium">
-                  {tiposVehiculo.find(
-                    (t) => t.value === watchedValues.tipoVehiculo
-                  )?.label || "No seleccionado"}
-                </span>
+              <div className="flex items-start space-x-2">
+                <Shield className="w-4 h-4 mt-0.5" />
+                <span>Todas las pólizas incluyen asistencia vial básica</span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600">Uso del vehículo:</span>
-                <span className="font-medium">
-                  {usosVehiculo.find(
-                    (u) => u.value === watchedValues.usoVehiculo
-                  )?.label || "No seleccionado"}
-                </span>
+              <div className="flex items-start space-x-2">
+                <CheckCircle className="w-4 h-4 mt-0.5" />
+                <span>Cotización válida por 30 días</span>
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
