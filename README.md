@@ -23,7 +23,7 @@ Un sistema completo de simulación de seguros desarrollado con React + Vite (Fro
 - **Autenticación JWT** segura
 - **Base de datos MongoDB Atlas**
 - **Validación de datos** con express-validator
-- **Encriptación de contraseñas** con bcryptjs
+- **Encriptación de contraseñas** con bcryptjsLÑ
 - **CORS habilitado** para frontend
 - **Manejo de errores** robusto
 
