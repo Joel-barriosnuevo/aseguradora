@@ -7,17 +7,26 @@ const connectDB = require('./src/config/database');
 dotenv.config();
 
 const app = express();
+const isDev = process.env.NODE_ENV !== 'production';
+
+// Configurar CORS limitado al origen permitido
+const corsOptions = {
+  origin: process.env.CORS_ORIGIN,
+  credentials: true
+};
 
 // Middleware
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Conectar a la base de datos
 connectDB().then(() => {
-  // Ejecutar seed de datos
-  const seedData = require('./src/utils/seedData');
-  seedData();
+  // Ejecutar seed de datos solo en desarrollo
+  if (isDev) {
+    const seedData = require('./src/utils/seedData');
+    seedData();
+  }
 });
 
 // Rutas básicas

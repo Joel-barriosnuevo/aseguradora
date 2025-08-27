@@ -1,5 +1,13 @@
 const { validationResult } = require('express-validator');
 
+// Configuración de OpenAI (solo si está disponible)
+let OpenAI;
+try {
+  OpenAI = require('openai');
+} catch (error) {
+  console.log('OpenAI no está instalado. Ejecuta: npm install openai');
+}
+
 // @desc    Enviar mensaje al chatbot
 // @route   POST /api/chat/message
 // @access  Public
@@ -109,8 +117,12 @@ const sendMessage = async (req, res) => {
       }
     }
 
-    // Si no hay respuesta predefinida, generar respuesta con IA
-    if (!respuesta) {
+    // Usar IA real para consultas más complejas o específicas
+    if (mensajeLower.includes('cómo') || mensajeLower.includes('como') || mensajeLower.includes('qué') || mensajeLower.includes('que') || mensajeLower.includes('cuál') || mensajeLower.includes('cual') || mensajeLower.includes('dónde') || mensajeLower.includes('donde') || mensajeLower.includes('cuándo') || mensajeLower.includes('cuando') || mensajeLower.includes('por qué') || mensajeLower.includes('porque') || mensajeLower.includes('explica') || mensajeLower.includes('detalle') || mensajeLower.includes('diferencias') || mensajeLower.includes('comparar') || mensajeLower.includes('recomienda') || mensajeLower.includes('sugiere')) {
+      console.log('Usando IA real para consulta compleja:', message);
+      respuesta = await generarRespuestaIA(message);
+    } else if (!respuesta) {
+      // Si no hay respuesta predefinida, usar IA
       respuesta = await generarRespuestaIA(message);
     }
 
@@ -135,60 +147,138 @@ const sendMessage = async (req, res) => {
 // Función para generar respuesta con IA
 const generarRespuestaIA = async (message) => {
   try {
-    // Si tienes OpenAI configurado, puedes usar esto:
-    // const OpenAI = require('openai');
-    // const openai = new OpenAI({
-    //   apiKey: process.env.OPENAI_API_KEY
-    // });
+    // Verificar si OpenAI está configurado
+    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'tu_api_key_de_openai_aqui') {
+      console.log('OpenAI no configurado, usando respuestas predefinidas');
+      return generarRespuestaPredefinida(message);
+    }
+
+    // Usar OpenAI real
+    const OpenAI = require('openai');
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY
+    });
     
-    // const completion = await openai.chat.completions.create({
-    //   model: "gpt-3.5-turbo",
-    //   messages: [
-    //     {
-    //       role: "system",
-    //       content: "Eres un asistente virtual especializado en seguros de la empresa SeguroSim. Debes ser amigable, profesional y ayudar a los clientes con información sobre seguros, cotizaciones, y navegación del sitio web."
-    //     },
-    //     {
-    //       role: "user",
-    //       content: message
-    //     }
-    //   ],
-    //   max_tokens: 150
-    // });
+    const completion = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [
+        {
+          role: "system",
+          content: `Eres un asistente virtual especializado en seguros de la empresa SeguroSim. 
+          
+          INSTRUCCIONES IMPORTANTES:
+          - Debes ser amigable, profesional y ayudar a los clientes con información sobre seguros
+          - Eres experto en seguros de auto, hogar, vida y salud
+          - Puedes ayudar con cotizaciones, información de coberturas y navegación del sitio
+          - Si te preguntan sobre calcular primas, sugiere ir a la calculadora
+          - Si te preguntan sobre planes, sugiere ver los planes disponibles
+          - Si te preguntan sobre contacto, proporciona el teléfono +1 (809) 565-9595
+          - Mantén las respuestas concisas pero informativas
+          - Siempre incluye sugerencias relevantes al final de tu respuesta
+          
+          SERVICIOS DISPONIBLES:
+          - Seguros de Auto (Básico, Estándar, Completo, Premium)
+          - Seguros de Hogar (Protección contra robos, desastres naturales)
+          - Seguros de Vida (Protección familiar, ahorro)
+          - Seguros de Salud (Cobertura médica integral)
+          
+          CONTACTO: +1 (809) 565-9595`
+        },
+        {
+          role: "user",
+          content: message
+        }
+      ],
+      max_tokens: 300,
+      temperature: 0.7
+    });
 
-    // return {
-    //   text: completion.choices[0].message.content,
-    //   suggestions: ['Calcular prima', 'Ver planes', 'Contactar agente']
-    // };
-
-         // Por ahora, usamos respuestas inteligentes predefinidas
-     const respuestasIA = [
-       {
-         text: 'Entiendo tu consulta. Como asistente virtual de SeguroSim, puedo ayudarte con información sobre nuestros servicios de seguros, calcular primas, o guiarte por nuestro sitio web. ¿Qué te gustaría saber específicamente?',
-         suggestions: ['Ir a calculadora', 'Ver planes', 'Información de seguros', 'Contactar agente']
-       },
-       {
-         text: 'Gracias por tu mensaje. En SeguroSim estamos aquí para ayudarte a encontrar el seguro perfecto para tus necesidades. ¿Te gustaría que te ayude con alguna cotización o información específica?',
-         suggestions: ['Ir a calculadora', 'Ver planes', 'Tipos de cobertura', 'Contactar agente']
-       },
-       {
-         text: 'Excelente pregunta. Nuestro equipo de expertos en seguros está disponible para ayudarte. Mientras tanto, puedo guiarte por nuestro sitio web o ayudarte con una cotización rápida.',
-         suggestions: ['Ir a calculadora', 'Ver planes', 'Contactar agente', 'Información de seguros']
-       }
-     ];
-
-    // Seleccionar respuesta aleatoria
-    const respuestaAleatoria = respuestasIA[Math.floor(Math.random() * respuestasIA.length)];
+    const aiResponse = completion.choices[0].message.content;
     
-    return respuestaAleatoria;
+    // Generar sugerencias basadas en la respuesta de IA
+    const suggestions = generarSugerenciasInteligentes(message, aiResponse);
+    
+    return {
+      text: aiResponse,
+      suggestions: suggestions
+    };
 
   } catch (error) {
     console.error('Error generando respuesta IA:', error);
+    console.log('Fallback a respuestas predefinidas');
+    return generarRespuestaPredefinida(message);
+  }
+};
+
+// Función para generar sugerencias inteligentes
+const generarSugerenciasInteligentes = (userMessage, aiResponse) => {
+  const message = userMessage.toLowerCase();
+  const response = aiResponse.toLowerCase();
+  
+  // Sugerencias basadas en el contenido del mensaje
+  if (message.includes('calcular') || message.includes('precio') || message.includes('costo') || message.includes('cotización')) {
+    return ['Ir a calculadora', 'Ver planes', 'Tipos de cobertura', 'Contactar agente'];
+  }
+  
+  if (message.includes('plan') || message.includes('seguro') || message.includes('cobertura')) {
+    return ['Ver planes', 'Ir a calculadora', 'Tipos de cobertura', 'Contactar agente'];
+  }
+  
+  if (message.includes('auto') || message.includes('vehículo') || message.includes('carro')) {
+    return ['Ver planes de auto', 'Ir a calculadora', 'Documentos necesarios', 'Contactar agente'];
+  }
+  
+  if (message.includes('hogar') || message.includes('casa') || message.includes('vivienda')) {
+    return ['Ver planes de hogar', 'Ir a calculadora', 'Coberturas incluidas', 'Contactar agente'];
+  }
+  
+  if (message.includes('vida') || message.includes('familiar')) {
+    return ['Ver planes de vida', 'Ir a calculadora', 'Beneficios', 'Contactar agente'];
+  }
+  
+  if (message.includes('salud') || message.includes('médico') || message.includes('hospital')) {
+    return ['Ver planes de salud', 'Ir a calculadora', 'Coberturas médicas', 'Contactar agente'];
+  }
+  
+  if (message.includes('contacto') || message.includes('llamar') || message.includes('agente')) {
+    return ['Llamar ahora', 'Enviar email', 'Chat en vivo', 'Ver planes'];
+  }
+  
+  // Sugerencias por defecto
+  return ['Ir a calculadora', 'Ver planes', 'Información de seguros', 'Contactar agente'];
+};
+
+// Función de fallback para respuestas predefinidas
+const generarRespuestaPredefinida = (message) => {
+  const messageLower = message.toLowerCase();
+  
+  // Respuestas predefinidas mejoradas
+  if (messageLower.includes('hola') || messageLower.includes('buenos días') || messageLower.includes('buenas')) {
     return {
-      text: 'Lo siento, estoy teniendo problemas técnicos. Te recomiendo contactar directamente a nuestro equipo de atención al cliente al +1 (809) 565-9595.',
-      suggestions: ['Contactar agente', 'Llamar ahora', 'Enviar email']
+      text: '¡Hola! Soy el asistente virtual de SeguroSim. ¿En qué puedo ayudarte hoy? Puedo ayudarte con información sobre seguros, calcular primas, o guiarte por nuestro sitio web.',
+      suggestions: ['Calcular prima', 'Ver planes', 'Información de seguros', 'Contactar agente']
     };
   }
+  
+  if (messageLower.includes('calcular') || messageLower.includes('precio') || messageLower.includes('costo')) {
+    return {
+      text: '¡Perfecto! Para calcular la prima de tu seguro, ve a la sección "Calculadora" en el menú lateral. Allí podrás ingresar los datos de tu vehículo y obtener una cotización personalizada.',
+      suggestions: ['Ir a calculadora', 'Tipos de cobertura', 'Documentos necesarios']
+    };
+  }
+  
+  if (messageLower.includes('plan') || messageLower.includes('seguro')) {
+    return {
+      text: 'Tenemos una amplia variedad de planes de seguros. Te voy a mostrar todos los planes disponibles, incluyendo seguros de auto, hogar, vida, salud y más.',
+      suggestions: ['Ver planes', 'Ver planes de auto', 'Ver planes de hogar', 'Ver planes de vida']
+    };
+  }
+  
+  // Respuesta por defecto
+  return {
+    text: 'Entiendo tu consulta. Como asistente virtual de SeguroSim, puedo ayudarte con información sobre nuestros servicios de seguros, calcular primas, o guiarte por nuestro sitio web. ¿Qué te gustaría saber específicamente?',
+    suggestions: ['Ir a calculadora', 'Ver planes', 'Información de seguros', 'Contactar agente']
+  };
 };
 
 // @desc    Obtener historial de chat
